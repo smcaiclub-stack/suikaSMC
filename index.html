@@ -1,0 +1,1352 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>家族写真スイカ風ゲーム - ローカル版</title>
+  <style>
+    :root {
+      --bg: #f7f2e8;
+      --panel: #fffaf0;
+      --ink: #2f2a24;
+      --muted: #766b5f;
+      --accent: #e78f45;
+      --accent-dark: #b86122;
+      --danger: #d65a4a;
+      --line: #e6d6bf;
+      --shadow: 0 18px 50px rgba(76, 54, 31, 0.18);
+      --canvas-ratio: 620 / 820;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at top, #fff7e9 0%, var(--bg) 45%, #efe1cb 100%);
+      display: grid;
+      place-items: center;
+      padding: 12px;
+    }
+
+    .app {
+      width: min(1280px, 100%);
+      display: grid;
+      grid-template-columns: minmax(300px, 360px) minmax(0, calc((100vh - 110px) * var(--canvas-ratio)));
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas:
+        "panel top"
+        "panel game";
+      gap: 12px 18px;
+      align-items: start;
+      justify-content: center;
+      max-height: calc(100vh - 24px);
+    }
+
+    .panel {
+      grid-area: panel;
+      background: color-mix(in srgb, var(--panel), white 28%);
+      border: 1px solid rgba(230, 214, 191, 0.9);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+      max-height: calc(100vh - 24px);
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 25px;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+    }
+
+    p {
+      margin: 7px 0;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 13px;
+    }
+
+    .privacy {
+      background: #fff5dd;
+      border: 1px dashed #dcb572;
+      color: #70501f;
+      border-radius: 14px;
+      padding: 9px 11px;
+      margin: 12px 0;
+      font-size: 12px;
+    }
+
+    .controls {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    input[type="file"], input[type="text"], select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: white;
+      color: var(--ink);
+      padding: 9px 11px;
+      font: inherit;
+    }
+
+    select {
+      padding: 7px 9px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      border-radius: 14px;
+      padding: 11px 13px;
+      background: var(--accent);
+      color: white;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 22px rgba(231, 143, 69, 0.28);
+      transition: transform 120ms ease, background 120ms ease;
+    }
+
+    button:hover { transform: translateY(-1px); background: var(--accent-dark); }
+    button:active { transform: translateY(1px); }
+    button.secondary { background: #efe3d2; color: var(--ink); box-shadow: none; }
+    button.danger { background: var(--danger); }
+    button.mini {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 10px;
+      font-size: 14px;
+      background: #efe3d2;
+      color: var(--ink);
+      box-shadow: none;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin: 12px 0;
+    }
+
+    .stat {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat b {
+      display: block;
+      font-size: 21px;
+      line-height: 1.1;
+    }
+
+    .stat span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .photo-list {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      margin-top: 12px;
+    }
+
+    .thumb {
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      border: 3px solid white;
+      background: #ead9c0;
+      overflow: hidden;
+      box-shadow: 0 8px 18px rgba(65, 41, 15, 0.14);
+    }
+
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .level-editor {
+      margin-top: 12px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 10px;
+    }
+
+    .level-editor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .level-editor-note {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+      margin: 0 0 8px;
+    }
+
+    .level-list {
+      display: grid;
+      gap: 6px;
+    }
+
+    .level-row {
+      display: grid;
+      grid-template-columns: 42px 72px 1fr 64px;
+      align-items: center;
+      gap: 7px;
+      padding: 6px;
+      background: white;
+      border: 1px solid #eee1cf;
+      border-radius: 14px;
+    }
+
+    .level-thumb {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #ead9c0;
+      border: 2px solid white;
+      box-shadow: 0 5px 12px rgba(65, 41, 15, 0.12);
+    }
+
+    .level-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .level-name {
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .level-name small {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .move-buttons {
+      display: flex;
+      gap: 4px;
+      justify-content: flex-end;
+    }
+
+    .mobile-top-controls {
+      grid-area: top;
+      display: block;
+      background: rgba(255, 250, 240, 0.94);
+      border: 1px solid rgba(230, 214, 191, 0.9);
+      border-radius: 18px;
+      box-shadow: 0 10px 28px rgba(76, 54, 31, 0.12);
+      padding: 10px;
+      backdrop-filter: blur(8px);
+    }
+
+    .mobile-mini-stats {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .mobile-mini-stats b {
+      color: var(--ink);
+      font-size: 16px;
+    }
+
+    .mobile-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mobile-actions button {
+      min-height: 44px;
+      padding: 10px 8px;
+      border-radius: 14px;
+      font-size: 14px;
+    }
+
+    .mobile-actions .drop {
+      background: #3f8f5f;
+      box-shadow: 0 10px 22px rgba(63, 143, 95, 0.22);
+    }
+
+    .game-wrap {
+      grid-area: game;
+      position: relative;
+      border-radius: 26px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      background: linear-gradient(#ffe9bd, #f6d6a1);
+      border: 1px solid rgba(150, 100, 45, 0.25);
+      width: min(100%, calc((100vh - 110px) * var(--canvas-ratio)));
+      justify-self: center;
+      max-height: calc(100vh - 110px);
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 18%),
+        linear-gradient(180deg, #ffe8b6, #f6cc8a 75%, #e9b975);
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(38, 29, 20, 0.34);
+      backdrop-filter: blur(2px);
+      text-align: center;
+      padding: 24px;
+    }
+
+    .overlay.show { display: grid; }
+
+    .modal {
+      width: min(440px, 92%);
+      background: rgba(255, 255, 255, 0.96);
+      border: 4px solid rgba(255, 230, 177, 0.95);
+      border-radius: 30px;
+      padding: 28px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .modal h2 {
+      margin: 0 0 10px;
+      font-size: 34px;
+      letter-spacing: -0.03em;
+    }
+
+    .result-score {
+      margin: 8px 0 4px;
+      color: var(--ink);
+      font-size: 18px;
+      font-weight: 900;
+      line-height: 1.55;
+    }
+
+    .result-note {
+      margin: 8px 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .result-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .help {
+      margin-top: 14px;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+
+    .help ul {
+      margin: 8px 0 0;
+      padding-left: 20px;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 13px;
+    }
+
+    @media (min-width: 921px) {
+      html, body {
+        height: 100%;
+        overflow: hidden;
+      }
+    }
+
+    @media (max-width: 920px) {
+      html, body {
+        height: auto;
+        overflow: auto;
+      }
+
+      body {
+        padding: 8px;
+        display: block;
+      }
+
+      .app {
+        width: 100%;
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto auto;
+        grid-template-areas:
+          "top"
+          "game"
+          "panel";
+        gap: 8px;
+        max-height: none;
+      }
+
+      .mobile-top-controls {
+        position: sticky;
+        top: 6px;
+        z-index: 20;
+        order: 1;
+      }
+
+      .game-wrap {
+        order: 2;
+        width: min(100%, 560px);
+        max-height: none;
+        justify-self: center;
+        border-radius: 22px;
+      }
+
+      .panel {
+        order: 3;
+        max-height: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="mobile-top-controls" aria-label="スマホ操作">
+      <div class="mobile-mini-stats">
+        <span>スコア <b id="mobileScore">0</b></span>
+        <span>最高 <b id="mobileBest">0</b></span>
+      </div>
+      <div class="mobile-actions">
+        <button id="mobileStartBtn" type="button">スタート</button>
+        <button id="mobilePauseBtn" type="button" class="secondary">一時停止</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="設定">
+      <h1>家族写真<br>スイカ風ゲーム</h1>
+      <p>同じ写真玉がぶつかると、次の大きな写真玉に合体します。箱からあふれたらゲームオーバーです。</p>
+      <div class="privacy">写真はこのPCのブラウザ内だけで読み込みます。サーバー送信はありません。</div>
+
+      <div class="stats">
+        <div class="stat"><b id="score">0</b><span>スコア</span></div>
+        <div class="stat"><b id="best">0</b><span>最高</span></div>
+        <div class="stat"><b id="balls">0</b><span>玉数</span></div>
+      </div>
+
+      <div class="controls">
+        <label>
+          写真を選ぶ（最大11枚推奨）
+          <input id="photoInput" type="file" accept="image/*" multiple />
+        </label>
+
+        <div class="photo-list" id="photoList" aria-label="現在の進化順"></div>
+
+        <div class="level-editor" id="levelEditor" hidden>
+          <div class="level-editor-head">
+            <strong>進化順を変更</strong>
+            <button id="resetOrderBtn" class="mini" type="button" title="読み込み順に戻す">↺</button>
+          </div>
+          <p class="level-editor-note">上が小さい玉、下が大きい玉です。社長を「すいか」、新入社員を「さくらんぼ」にできます。</p>
+          <div class="level-list" id="levelList"></div>
+        </div>
+
+        <label>
+          ゲーム名
+          <input id="titleInput" type="text" value="うちのスイカゲーム" maxlength="24" />
+        </label>
+
+        <div class="row">
+          <button id="startBtn">スタート / 再開</button>
+          <button id="pauseBtn" class="secondary">一時停止</button>
+        </div>
+        <button id="resetBtn" class="danger">最初から</button>
+        <button id="exportBtn" class="secondary" type="button">家族配布用HTMLを保存</button>
+      </div>
+
+      <div class="help">
+        <p><strong>操作</strong></p>
+        <ul>
+          <li>マウス移動：落とす位置を決める</li>
+          <li>クリック：写真玉を落とす</li>
+          <li>← → キー：位置を動かす</li>
+          <li>Space / Enter：落とす</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="game-wrap" aria-label="ゲーム画面">
+      <canvas id="game" width="620" height="820"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="modal">
+          <h2 id="overlayTitle">結果発表</h2>
+          <p id="overlayText" class="result-score">今回のスコア：0 点</p>
+          <p id="overlaySubText" class="result-note">この画面のまま画像キャプチャできます。</p>
+          <div class="result-actions">
+            <button id="captureBtn" class="secondary" type="button">結果画像を保存</button>
+            <button id="overlayBtn" type="button">リトライ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const INITIAL_PRESET = window.FAMILY_SUIKA_PRESET || null;
+
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const scoreEl = document.getElementById('score');
+      const bestEl = document.getElementById('best');
+      const ballsEl = document.getElementById('balls');
+      const photoInput = document.getElementById('photoInput');
+      const titleInput = document.getElementById('titleInput');
+      const photoList = document.getElementById('photoList');
+      const levelEditor = document.getElementById('levelEditor');
+      const levelList = document.getElementById('levelList');
+      const resetOrderBtn = document.getElementById('resetOrderBtn');
+      const startBtn = document.getElementById('startBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      const mobileStartBtn = document.getElementById('mobileStartBtn');
+      const mobilePauseBtn = document.getElementById('mobilePauseBtn');
+      const mobileScoreEl = document.getElementById('mobileScore');
+      const mobileBestEl = document.getElementById('mobileBest');
+      const overlay = document.getElementById('overlay');
+      const overlayTitle = document.getElementById('overlayTitle');
+      const overlayText = document.getElementById('overlayText');
+      const overlaySubText = document.getElementById('overlaySubText');
+      const overlayBtn = document.getElementById('overlayBtn');
+      const captureBtn = document.getElementById('captureBtn');
+
+      const W = canvas.width;
+      const H = canvas.height;
+      const WALL = 20;
+      const FLOOR = H - 24;
+      const DROP_Y = 70;
+      const LOSE_Y = 104;
+      const GAME_OVER_HOLD_FRAMES = 210;
+      const GRAVITY = 0.34;
+      const AIR = 0.999;
+      const BOUNCE = 0.22;
+      const FRICTION = 0.985;
+      const MERGE_COOLDOWN = 12;
+      const MAX_LEVEL = 10;
+
+      const LEVEL_NAMES = ['さくらんぼ', 'いちご', 'ぶどう', 'デコポン', 'かき', 'りんご', 'なし', 'もも', 'パイナップル', 'メロン', 'すいか'];
+
+      const LEVELS = [
+        { r: 23, points: 2 },
+        { r: 30, points: 5 },
+        { r: 37, points: 12 },
+        { r: 47, points: 28 },
+        { r: 58, points: 65 },
+        { r: 71, points: 140 },
+        { r: 86, points: 300 },
+        { r: 103, points: 650 },
+        { r: 122, points: 1400 },
+        { r: 143, points: 3000 },
+        { r: 166, points: 6500 }
+      ];
+
+      const fallbackPalette = ['#ffcf7a', '#ff9f80', '#f47f9b', '#c283e8', '#7aa6ff', '#61c8c7', '#7edb8f', '#d6d869', '#efa75f', '#c98058', '#8ecae6'];
+      const EMBED_IMAGE_SIZE = 640;
+
+      let sourcePhotos = [];
+      let levelAssignments = LEVELS.map((_, index) => index);
+      let photos = [];
+      let balls = [];
+      let score = 0;
+      let best = Number(localStorage.getItem('family-suika-best') || 0);
+      let dropX = W / 2;
+      let nextLevel = 0;
+      let canDrop = true;
+      let paused = true;
+      let gameOver = false;
+      let frame = 0;
+      let lastTime = performance.now();
+
+      bestEl.textContent = best;
+      mobileBestEl.textContent = best;
+
+      function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+      function rand(max) { return Math.floor(Math.random() * max); }
+      function levelRadius(level) { return LEVELS[level].r; }
+      function levelPoints(level) { return LEVELS[level].points; }
+      function randomNextLevel() {
+        const bag = [0, 0, 0, 1, 1, 2, 2, 3];
+        if (score > 700) bag.push(4);
+        if (score > 1800) bag.push(5);
+        return bag[rand(bag.length)];
+      }
+
+      function makeDefaultPhotos() {
+        sourcePhotos = LEVELS.map((_, index) => ({ img: null, color: fallbackPalette[index % fallbackPalette.length], label: `写真 ${index + 1}` }));
+        levelAssignments = LEVELS.map((_, index) => index);
+        rebuildPhotosFromAssignments();
+        renderLevelEditor();
+        levelEditor.hidden = true;
+      }
+
+      function rebuildPhotosFromAssignments() {
+        photos = LEVELS.map((_, levelIndex) => {
+          const sourceIndex = levelAssignments[levelIndex] % sourcePhotos.length;
+          const source = sourcePhotos[sourceIndex] || sourcePhotos[0];
+          return {
+            img: source ? source.img : null,
+            color: source ? source.color : fallbackPalette[levelIndex % fallbackPalette.length],
+            label: source ? source.label : `写真 ${levelIndex + 1}`,
+            sourceIndex
+          };
+        });
+        renderPhotoList();
+      }
+
+      function renderPhotoList() {
+        photoList.innerHTML = '';
+        photos.forEach((photo, index) => {
+          const item = document.createElement('div');
+          item.className = 'thumb';
+          item.title = `${LEVEL_NAMES[index]}：${photo.label}`;
+          if (photo.img) {
+            const img = document.createElement('img');
+            img.src = photo.img.src;
+            item.appendChild(img);
+          } else {
+            item.style.background = photo.color;
+          }
+          photoList.appendChild(item);
+        });
+      }
+
+      function renderSmallThumb(photo) {
+        const wrap = document.createElement('div');
+        wrap.className = 'level-thumb';
+        if (photo && photo.img) {
+          const img = document.createElement('img');
+          img.src = photo.img.src;
+          wrap.appendChild(img);
+        } else {
+          wrap.style.background = photo ? photo.color : '#ead9c0';
+        }
+        return wrap;
+      }
+
+      function renderLevelEditor() {
+        levelList.innerHTML = '';
+
+        LEVELS.forEach((_, levelIndex) => {
+          const currentSourceIndex = levelAssignments[levelIndex] % sourcePhotos.length;
+          const currentPhoto = sourcePhotos[currentSourceIndex];
+
+          const row = document.createElement('div');
+          row.className = 'level-row';
+
+          row.appendChild(renderSmallThumb(currentPhoto));
+
+          const name = document.createElement('div');
+          name.className = 'level-name';
+          name.innerHTML = `${LEVEL_NAMES[levelIndex]}<small>${levelIndex + 1}段階目</small>`;
+          row.appendChild(name);
+
+          const select = document.createElement('select');
+          select.setAttribute('aria-label', `${LEVEL_NAMES[levelIndex]}に使う写真`);
+          sourcePhotos.forEach((photo, sourceIndex) => {
+            const option = document.createElement('option');
+            option.value = String(sourceIndex);
+            option.textContent = photo.label;
+            if (sourceIndex === currentSourceIndex) option.selected = true;
+            select.appendChild(option);
+          });
+          select.addEventListener('change', () => {
+            levelAssignments[levelIndex] = Number(select.value);
+            rebuildPhotosFromAssignments();
+            renderLevelEditor();
+          });
+          row.appendChild(select);
+
+          const moves = document.createElement('div');
+          moves.className = 'move-buttons';
+
+          const up = document.createElement('button');
+          up.className = 'mini';
+          up.type = 'button';
+          up.textContent = '↑';
+          up.title = '1つ小さい段階へ';
+          up.disabled = levelIndex === 0;
+          up.addEventListener('click', () => swapLevelAssignments(levelIndex, levelIndex - 1));
+
+          const down = document.createElement('button');
+          down.className = 'mini';
+          down.type = 'button';
+          down.textContent = '↓';
+          down.title = '1つ大きい段階へ';
+          down.disabled = levelIndex === LEVELS.length - 1;
+          down.addEventListener('click', () => swapLevelAssignments(levelIndex, levelIndex + 1));
+
+          moves.appendChild(up);
+          moves.appendChild(down);
+          row.appendChild(moves);
+
+          levelList.appendChild(row);
+        });
+      }
+
+      function swapLevelAssignments(a, b) {
+        if (a < 0 || b < 0 || a >= levelAssignments.length || b >= levelAssignments.length) return;
+        [levelAssignments[a], levelAssignments[b]] = [levelAssignments[b], levelAssignments[a]];
+        rebuildPhotosFromAssignments();
+        renderLevelEditor();
+      }
+
+      function loadPresetData(preset) {
+        if (!preset || !Array.isArray(preset.photos) || preset.photos.length === 0) return false;
+
+        if (preset.title) titleInput.value = preset.title;
+
+        sourcePhotos = preset.photos.map((photo, index) => {
+          const img = photo.src ? new Image() : null;
+          if (img) img.src = photo.src;
+          return {
+            img,
+            color: photo.color || fallbackPalette[index % fallbackPalette.length],
+            label: photo.label || `写真 ${index + 1}`
+          };
+        });
+
+        const savedOrder = Array.isArray(preset.levelAssignments) ? preset.levelAssignments : [];
+        levelAssignments = LEVELS.map((_, index) => {
+          const value = Number(savedOrder[index]);
+          return Number.isFinite(value) ? value % sourcePhotos.length : index % sourcePhotos.length;
+        });
+
+        levelEditor.hidden = false;
+        rebuildPhotosFromAssignments();
+        renderLevelEditor();
+        return true;
+      }
+
+      function makeEmbeddedImageDataUrl(originalImg) {
+        const canvas = document.createElement('canvas');
+        canvas.width = EMBED_IMAGE_SIZE;
+        canvas.height = EMBED_IMAGE_SIZE;
+        const targetCtx = canvas.getContext('2d');
+        const side = Math.min(originalImg.width, originalImg.height);
+        const sx = (originalImg.width - side) / 2;
+        const sy = (originalImg.height - side) / 2;
+        targetCtx.drawImage(originalImg, sx, sy, side, side, 0, 0, EMBED_IMAGE_SIZE, EMBED_IMAGE_SIZE);
+        return canvas.toDataURL('image/jpeg', 0.88);
+      }
+
+      function loadImageFromFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const originalImg = new Image();
+            originalImg.onload = () => {
+              const compactImg = new Image();
+              compactImg.onload = () => resolve(compactImg);
+              compactImg.onerror = reject;
+              compactImg.src = makeEmbeddedImageDataUrl(originalImg);
+            };
+            originalImg.onerror = reject;
+            originalImg.src = reader.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      photoInput.addEventListener('change', async (event) => {
+        const files = Array.from(event.target.files || []).filter(file => file.type.startsWith('image/')).slice(0, 11);
+        if (!files.length) return;
+
+        const imgs = await Promise.all(files.map(loadImageFromFile));
+        sourcePhotos = imgs.map((img, index) => ({
+          img,
+          color: fallbackPalette[index % fallbackPalette.length],
+          label: files[index] ? files[index].name.replace(/\.[^.]+$/, '') : `写真 ${index + 1}`
+        }));
+
+        levelAssignments = LEVELS.map((_, index) => index % sourcePhotos.length);
+        levelEditor.hidden = false;
+        rebuildPhotosFromAssignments();
+        renderLevelEditor();
+        resetGame(false);
+      });
+
+      resetOrderBtn.addEventListener('click', () => {
+        levelAssignments = LEVELS.map((_, index) => index % sourcePhotos.length);
+        rebuildPhotosFromAssignments();
+        renderLevelEditor();
+      });
+
+      function makeBall(x, y, level, vx = 0, vy = 0) {
+        return {
+          id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+          x, y, vx, vy,
+          level,
+          r: levelRadius(level),
+          sleeping: false,
+          mergedAt: -999,
+          bornAt: frame,
+          dangerFrames: 0
+        };
+      }
+
+      function dropBall() {
+        if (!canDrop || paused || gameOver) return;
+        const r = levelRadius(nextLevel);
+        const x = clamp(dropX, WALL + r, W - WALL - r);
+        balls.push(makeBall(x, DROP_Y, nextLevel, 0, 0));
+        nextLevel = randomNextLevel();
+        canDrop = false;
+        setTimeout(() => { canDrop = true; }, 520);
+      }
+
+      function resetGame(startPaused = true) {
+        balls = [];
+        score = 0;
+        dropX = W / 2;
+        nextLevel = randomNextLevel();
+        canDrop = true;
+        paused = startPaused;
+        gameOver = false;
+        frame = 0;
+        overlay.classList.remove('show');
+        updateStats();
+      }
+
+      function updateStats() {
+        scoreEl.textContent = score;
+        bestEl.textContent = best;
+        ballsEl.textContent = balls.length;
+        mobileScoreEl.textContent = score;
+        mobileBestEl.textContent = best;
+      }
+
+      function addScore(points) {
+        score += points;
+        if (score > best) {
+          best = score;
+          localStorage.setItem('family-suika-best', String(best));
+        }
+        updateStats();
+      }
+
+      function physicsStep() {
+        frame++;
+
+        for (const b of balls) {
+          b.vy += GRAVITY;
+          b.vx *= AIR;
+          b.vy *= AIR;
+          b.x += b.vx;
+          b.y += b.vy;
+
+          if (b.x - b.r < WALL) {
+            b.x = WALL + b.r;
+            b.vx = Math.abs(b.vx) * BOUNCE;
+          }
+          if (b.x + b.r > W - WALL) {
+            b.x = W - WALL - b.r;
+            b.vx = -Math.abs(b.vx) * BOUNCE;
+          }
+          if (b.y + b.r > FLOOR) {
+            b.y = FLOOR - b.r;
+            b.vy = -Math.abs(b.vy) * BOUNCE;
+            b.vx *= FRICTION;
+            if (Math.abs(b.vy) < 0.55) b.vy = 0;
+            if (Math.abs(b.vx) < 0.05) b.vx = 0;
+          }
+        }
+
+        const mergePairs = [];
+
+        for (let i = 0; i < balls.length; i++) {
+          for (let j = i + 1; j < balls.length; j++) {
+            const a = balls[i];
+            const b = balls[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minDist = a.r + b.r;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq === 0 || distSq >= minDist * minDist) continue;
+
+            const dist = Math.sqrt(distSq);
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = minDist - dist;
+
+            a.x -= nx * overlap * 0.5;
+            a.y -= ny * overlap * 0.5;
+            b.x += nx * overlap * 0.5;
+            b.y += ny * overlap * 0.5;
+
+            const tx = -ny;
+            const ty = nx;
+            const dpTanA = a.vx * tx + a.vy * ty;
+            const dpTanB = b.vx * tx + b.vy * ty;
+            const dpNormA = a.vx * nx + a.vy * ny;
+            const dpNormB = b.vx * nx + b.vy * ny;
+            const mA = a.r * a.r;
+            const mB = b.r * b.r;
+            const newNormA = (dpNormA * (mA - mB) + 2 * mB * dpNormB) / (mA + mB);
+            const newNormB = (dpNormB * (mB - mA) + 2 * mA * dpNormA) / (mA + mB);
+
+            a.vx = tx * dpTanA + nx * newNormA * 0.82;
+            a.vy = ty * dpTanA + ny * newNormA * 0.82;
+            b.vx = tx * dpTanB + nx * newNormB * 0.82;
+            b.vy = ty * dpTanB + ny * newNormB * 0.82;
+
+            const recentlyMerged = frame - a.mergedAt < MERGE_COOLDOWN || frame - b.mergedAt < MERGE_COOLDOWN;
+            if (!recentlyMerged && a.level === b.level && a.level < MAX_LEVEL) {
+              mergePairs.push([a, b]);
+            }
+          }
+        }
+
+        if (mergePairs.length) {
+          const removed = new Set();
+          const additions = [];
+
+          for (const [a, b] of mergePairs) {
+            if (removed.has(a.id) || removed.has(b.id)) continue;
+            removed.add(a.id);
+            removed.add(b.id);
+            const level = a.level + 1;
+            const x = (a.x + b.x) / 2;
+            const y = (a.y + b.y) / 2;
+            const vx = (a.vx + b.vx) * 0.18;
+            const vy = Math.min((a.vy + b.vy) * 0.18, 1.5);
+            const merged = makeBall(x, y, level, vx, vy);
+            merged.mergedAt = frame;
+            additions.push(merged);
+            addScore(levelPoints(level));
+          }
+
+          balls = balls.filter(ball => !removed.has(ball.id)).concat(additions);
+        }
+
+        for (const b of balls) {
+          const oldEnough = frame - b.bornAt > 170;
+          const aboveDangerLine = b.y - b.r < LOSE_Y;
+          const almostStopped = Math.abs(b.vy) < 0.85 && Math.abs(b.vx) < 0.85;
+
+          if (oldEnough && aboveDangerLine && almostStopped) {
+            b.dangerFrames = (b.dangerFrames || 0) + 1;
+          } else {
+            b.dangerFrames = Math.max(0, (b.dangerFrames || 0) - 10);
+          }
+        }
+
+        if (balls.some(b => (b.dangerFrames || 0) > GAME_OVER_HOLD_FRAMES)) {
+          endGame();
+        }
+      }
+
+      function endGame() {
+        gameOver = true;
+        paused = true;
+
+        overlayTitle.textContent = '結果発表';
+        overlayText.textContent = `今回のスコア：${score} 点 / 最高スコア：${best} 点`;
+
+        if (score >= best) {
+          overlaySubText.textContent = '新記録おめでとう！「結果画像を保存」を押すと、写真玉メインの画像を保存できます。';
+        } else {
+          overlaySubText.textContent = '「結果画像を保存」を押すと、写真玉メインの画像を保存できます。撮影後に「リトライ」を押してください。';
+        }
+
+        overlayBtn.textContent = 'リトライ';
+        overlay.classList.add('show');
+      }
+
+      function drawCircleImage(ball) {
+        const photo = photos[ball.level] || photos[0];
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+
+        if (photo && photo.img) {
+          const img = photo.img;
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          ctx.drawImage(img, sx, sy, side, side, ball.x - ball.r, ball.y - ball.r, ball.r * 2, ball.r * 2);
+        } else {
+          ctx.fillStyle = photo ? photo.color : '#f5a45d';
+          ctx.fillRect(ball.x - ball.r, ball.y - ball.r, ball.r * 2, ball.r * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          ctx.font = `800 ${Math.max(16, ball.r * 0.68)}px system-ui`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(ball.level + 1), ball.x, ball.y);
+        }
+
+        ctx.restore();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.lineWidth = Math.max(4, ball.r * 0.08);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(94, 60, 27, 0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const grad = ctx.createRadialGradient(ball.x - ball.r * 0.35, ball.y - ball.r * 0.45, 1, ball.x, ball.y, ball.r * 1.1);
+        grad.addColorStop(0, 'rgba(255,255,255,0.48)');
+        grad.addColorStop(0.42, 'rgba(255,255,255,0.06)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.18)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawNextBall() {
+        const r = levelRadius(nextLevel);
+        const x = clamp(dropX, WALL + r, W - WALL - r);
+        const preview = { x, y: DROP_Y, r, level: nextLevel };
+
+        ctx.save();
+        ctx.setLineDash([8, 10]);
+        ctx.strokeStyle = 'rgba(88, 56, 28, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, DROP_Y + r + 12);
+        ctx.lineTo(x, FLOOR);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = canDrop && !paused && !gameOver ? 0.88 : 0.45;
+        drawCircleImage(preview);
+        ctx.restore();
+      }
+
+      function drawBucket() {
+        ctx.save();
+        ctx.lineWidth = WALL;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(114, 72, 31, 0.7)';
+        ctx.beginPath();
+        ctx.moveTo(WALL / 2, 140);
+        ctx.lineTo(WALL / 2, FLOOR + WALL / 2);
+        ctx.lineTo(W - WALL / 2, FLOOR + WALL / 2);
+        ctx.lineTo(W - WALL / 2, 140);
+        ctx.stroke();
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.moveTo(WALL + 2, 142);
+        ctx.lineTo(WALL + 2, FLOOR - 3);
+        ctx.lineTo(W - WALL - 2, FLOOR - 3);
+        ctx.lineTo(W - WALL - 2, 142);
+        ctx.stroke();
+
+        ctx.setLineDash([12, 10]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(214, 90, 74, 0.58)';
+        ctx.beginPath();
+        ctx.moveTo(WALL, LOSE_Y);
+        ctx.lineTo(W - WALL, LOSE_Y);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(214, 90, 74, 0.72)';
+        ctx.font = '700 13px system-ui';
+        ctx.textAlign = 'right';
+        ctx.fillText('ここを超えたら危険', W - WALL - 6, LOSE_Y - 8);
+        ctx.restore();
+      }
+
+      function drawHeader() {
+        ctx.save();
+        ctx.fillStyle = 'rgba(68, 45, 22, 0.82)';
+        ctx.font = '900 28px system-ui';
+        ctx.textAlign = 'left';
+        ctx.fillText(titleInput.value || 'うちのスイカゲーム', 34, 42);
+        ctx.font = '700 16px system-ui';
+        ctx.fillStyle = 'rgba(68, 45, 22, 0.58)';
+        ctx.fillText(paused ? 'スタートを押して開始' : 'クリックで落とす', 36, 68);
+        ctx.restore();
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        drawHeader();
+        drawBucket();
+        drawNextBall();
+        balls.sort((a, b) => a.r - b.r).forEach(drawCircleImage);
+
+        if (paused && !gameOver) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = 'rgba(47, 42, 36, 0.85)';
+          ctx.font = '900 32px system-ui';
+          ctx.textAlign = 'center';
+          ctx.fillText('一時停止中', W / 2, H / 2 - 8);
+          ctx.font = '600 16px system-ui';
+          ctx.fillText('スタート / 再開を押してください', W / 2, H / 2 + 24);
+          ctx.restore();
+        }
+      }
+
+      function loop(now) {
+        const dt = Math.min(2, (now - lastTime) / 16.666);
+        lastTime = now;
+        if (!paused && !gameOver) {
+          const steps = dt > 1.4 ? 2 : 1;
+          for (let i = 0; i < steps; i++) physicsStep();
+        }
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      function drawResultCard(targetCtx) {
+        // 保存画像では、写真玉を主役にするため結果表示は上部に小さく出す。
+        const margin = 18;
+        const bannerH = 66;
+        const bannerX = margin;
+        const bannerY = margin;
+        const bannerW = W - margin * 2;
+
+        targetCtx.save();
+        targetCtx.shadowColor = 'rgba(76, 54, 31, 0.18)';
+        targetCtx.shadowBlur = 16;
+        targetCtx.shadowOffsetY = 8;
+        roundRect(targetCtx, bannerX, bannerY, bannerW, bannerH, 20);
+        targetCtx.fillStyle = 'rgba(255,255,255,0.90)';
+        targetCtx.fill();
+        targetCtx.shadowColor = 'transparent';
+
+        roundRect(targetCtx, bannerX + 3, bannerY + 3, bannerW - 6, bannerH - 6, 17);
+        targetCtx.strokeStyle = 'rgba(255, 223, 160, 0.95)';
+        targetCtx.lineWidth = 3;
+        targetCtx.stroke();
+
+        targetCtx.textBaseline = 'middle';
+        targetCtx.textAlign = 'left';
+        targetCtx.fillStyle = '#2f2a24';
+        targetCtx.font = '900 19px system-ui';
+        targetCtx.fillText(titleInput.value || 'うちのスイカゲーム', bannerX + 20, bannerY + 22);
+
+        targetCtx.font = '900 18px system-ui';
+        targetCtx.fillText(`スコア ${score} 点`, bannerX + 20, bannerY + 48);
+
+        targetCtx.textAlign = 'right';
+        targetCtx.fillStyle = '#766b5f';
+        targetCtx.font = '800 14px system-ui';
+        targetCtx.fillText(`最高 ${best} 点`, bannerX + bannerW - 20, bannerY + 23);
+
+        targetCtx.font = '800 13px system-ui';
+        const note = score >= best ? '新記録！' : 'また挑戦！';
+        targetCtx.fillText(note, bannerX + bannerW - 20, bannerY + 48);
+        targetCtx.restore();
+      }
+
+      function roundRect(targetCtx, x, y, width, height, radius) {
+        const r = Math.min(radius, width / 2, height / 2);
+        targetCtx.beginPath();
+        targetCtx.moveTo(x + r, y);
+        targetCtx.arcTo(x + width, y, x + width, y + height, r);
+        targetCtx.arcTo(x + width, y + height, x, y + height, r);
+        targetCtx.arcTo(x, y + height, x, y, r);
+        targetCtx.arcTo(x, y, x + width, y, r);
+        targetCtx.closePath();
+      }
+
+      function makeSafeFileName(text) {
+        const blocked = String.fromCharCode(92) + '/:*?"<>|';
+        return Array.from(text || 'family-suika')
+          .map(ch => blocked.includes(ch) || ch.trim() === '' ? '-' : ch)
+          .join('')
+          .slice(0, 24) || 'family-suika';
+      }
+
+      function saveResultImage() {
+        const out = document.createElement('canvas');
+        out.width = W;
+        out.height = H;
+        const outCtx = out.getContext('2d');
+
+        outCtx.drawImage(canvas, 0, 0);
+        drawResultCard(outCtx);
+
+        const link = document.createElement('a');
+        link.download = `${makeSafeFileName(titleInput.value)}-result-${score}.png`;
+        link.href = out.toDataURL('image/png');
+        link.click();
+      }
+
+      function saveDistributionHtml() {
+        const hasRealPhotos = sourcePhotos.some(photo => photo.img && photo.img.src);
+        if (!hasRealPhotos) {
+          alert('先に家族写真を選んで、進化順を設定してください。');
+          return;
+        }
+
+        const preset = {
+          title: titleInput.value || 'うちのスイカゲーム',
+          photos: sourcePhotos.map((photo, index) => ({
+            src: photo.img ? photo.img.src : null,
+            color: photo.color || fallbackPalette[index % fallbackPalette.length],
+            label: photo.label || '写真 ' + (index + 1)
+          })),
+          levelAssignments: levelAssignments.slice()
+        };
+
+        const clone = document.documentElement.cloneNode(true);
+        const oldPreset = clone.querySelector('#family-suika-preset');
+        if (oldPreset) oldPreset.remove();
+        const clonedPhotoList = clone.querySelector('#photoList');
+        if (clonedPhotoList) clonedPhotoList.innerHTML = '';
+        const clonedLevelList = clone.querySelector('#levelList');
+        if (clonedLevelList) clonedLevelList.innerHTML = '';
+        const clonedOverlay = clone.querySelector('#overlay');
+        if (clonedOverlay) clonedOverlay.classList.remove('show');
+
+        const nl = String.fromCharCode(10);
+        const escapedLessThan = String.fromCharCode(92) + 'u003c';
+        const json = JSON.stringify(preset).split('<').join(escapedLessThan);
+        const presetScript = '<script id="family-suika-preset">window.FAMILY_SUIKA_PRESET = ' + json + ';<' + '/script>' + nl;
+        const mainScriptStart = '<script>' + nl + '    (() => {';
+        let html = '<!doctype html>' + nl + clone.outerHTML;
+        html = html.replace(mainScriptStart, presetScript + '  ' + mainScriptStart);
+
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const link = document.createElement('a');
+        link.download = makeSafeFileName(titleInput.value) + '-family-ready.html';
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+
+      function startGame() {
+        if (gameOver) return;
+        paused = false;
+        overlay.classList.remove('show');
+      }
+
+      function togglePause() {
+        if (gameOver) return;
+        paused = !paused;
+      }
+
+      function pointerToCanvasX(event) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+        return ((clientX - rect.left) / rect.width) * W;
+      }
+
+      canvas.addEventListener('pointermove', (event) => {
+        event.preventDefault();
+        dropX = clamp(pointerToCanvasX(event), WALL + 20, W - WALL - 20);
+      });
+
+      canvas.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        dropX = clamp(pointerToCanvasX(event), WALL + 20, W - WALL - 20);
+        // PCはクリック、スマホはタップで落とす。
+        dropBall();
+      });
+
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          dropX = clamp(dropX - 28, WALL + 20, W - WALL - 20);
+        }
+        if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          dropX = clamp(dropX + 28, WALL + 20, W - WALL - 20);
+        }
+        if (event.key === ' ' || event.key === 'Enter') {
+          event.preventDefault();
+          dropBall();
+        }
+        if (event.key.toLowerCase() === 'p') {
+          paused = !paused;
+        }
+      });
+
+      startBtn.addEventListener('click', startGame);
+      mobileStartBtn.addEventListener('click', startGame);
+
+      pauseBtn.addEventListener('click', togglePause);
+      mobilePauseBtn.addEventListener('click', togglePause);
+
+      resetBtn.addEventListener('click', () => resetGame(false));
+      exportBtn.addEventListener('click', saveDistributionHtml);
+      overlayBtn.addEventListener('click', () => resetGame(false));
+      captureBtn.addEventListener('click', saveResultImage);
+
+      if (!loadPresetData(INITIAL_PRESET)) {
+        makeDefaultPhotos();
+      }
+      resetGame(true);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
